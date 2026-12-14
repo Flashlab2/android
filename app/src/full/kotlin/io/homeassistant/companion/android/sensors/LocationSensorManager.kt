@@ -1219,9 +1219,11 @@ class LocationSensorManager @Inject constructor(
             setPriority(Priority.PRIORITY_HIGH_ACCURACY)
             setMaxUpdates(maxRetries)
             setMinUpdateIntervalMillis(5000)
+            setDurationMillis(60_000L)
         }.build()
+        val locationClient = LocationServices.getFusedLocationProviderClient(applicationContext)
         try {
-            LocationServices.getFusedLocationProviderClient(applicationContext)
+            locationClient
                 .requestLocationUpdates(
                     request,
                     object : LocationCallback() {
@@ -1231,10 +1233,27 @@ class LocationSensorManager @Inject constructor(
                                     PowerManager.PARTIAL_WAKE_LOCK,
                                     "HomeAssistant::AccurateLocation",
                                 )?.apply {
-                                    acquire(10 * 60 * 1000L) // 10 minutes
+                                    acquire(60_000L) // 1 minute
                                 }
+
                         var numberCalls = 0
+                        private var completed = false
+
+                        private fun finishRequest() {
+                            if (completed) return
+                            completed = true
+                            try {
+                                locationClient.removeLocationUpdates(this)
+                                    .addOnFailureListener {
+                                        Timber.e(it, "Failed to remove single accurate location updates")
+                                    }
+                            } finally {
+                                if (wakeLock?.isHeld == true) wakeLock.release()
+                            }
+                        }
+
                         override fun onLocationResult(locationResult: LocationResult) {
+                            if (completed) return
                             numberCalls++
                             Timber.d(
                                 "Got single accurate location update: ${sensitive {
@@ -1244,6 +1263,7 @@ class LocationSensorManager @Inject constructor(
                             val location = locationResult.lastLocation
                             if (location == null) {
                                 Timber.w("No location provided.")
+                                if (numberCalls >= maxRetries) finishRequest()
                                 return
                             }
 
@@ -1263,7 +1283,7 @@ class LocationSensorManager @Inject constructor(
                                             )
                                         }
                                     }
-                                    if (wakeLock?.isHeld == true) wakeLock.release()
+                                    finishRequest()
                                 }
 
                                 numberCalls >= maxRetries -> {
@@ -1283,7 +1303,7 @@ class LocationSensorManager @Inject constructor(
                                             }
                                         }
                                     }
-                                    if (wakeLock?.isHeld == true) wakeLock.release()
+                                    finishRequest()
                                 }
 
                                 else -> {
