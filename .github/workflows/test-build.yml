@@ -2,6 +2,9 @@ name: Test APK Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - test/single-location-request-cleanup
 
 permissions:
   contents: read
