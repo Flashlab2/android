@@ -1187,6 +1187,7 @@ class LocationSensorManager @Inject constructor(
     }
 
     private suspend fun requestSingleAccurateLocation() {
+        Timber.d("LOC_DIAG: Entered single accurate location function")
         if (!checkPermission(singleAccurateLocation.id)) {
             Timber.w("Not getting single accurate location because of permissions.")
             return
@@ -1214,6 +1215,7 @@ class LocationSensorManager @Inject constructor(
             Attribute(singleAccurateLocation.id, "lastAccurateLocationRequest", now.toString(), "string"),
         )
 
+        Timber.d("LOC_DIAG: Starting single accurate location request")
         val maxRetries = 5
         val request = LocationRequest.Builder(10000).apply {
             setPriority(Priority.PRIORITY_HIGH_ACCURACY)
@@ -1242,8 +1244,12 @@ class LocationSensorManager @Inject constructor(
                         private fun finishRequest() {
                             if (completed) return
                             completed = true
+                            Timber.d("LOC_DIAG: Finishing single accurate location request")
                             try {
                                 locationClient.removeLocationUpdates(this)
+                                    .addOnSuccessListener {
+                                        Timber.d("LOC_DIAG: Location updates removed successfully")
+                                    }
                                     .addOnFailureListener {
                                         Timber.e(it, "Failed to remove single accurate location updates")
                                     }
@@ -1316,8 +1322,14 @@ class LocationSensorManager @Inject constructor(
                     },
                     Looper.getMainLooper(),
                 )
+                .addOnSuccessListener {
+                    Timber.d("LOC_DIAG: Single accurate location request registered")
+                }
+                .addOnFailureListener {
+                    Timber.e(it, "LOC_DIAG: Failed to register single accurate location request")
+                }
         } catch (e: Exception) {
-            Timber.e(e, "Failed to get location data for single accurate sensor")
+            Timber.e(e, "LOC_DIAG: Failed to get location data for single accurate sensor")
         }
     }
 

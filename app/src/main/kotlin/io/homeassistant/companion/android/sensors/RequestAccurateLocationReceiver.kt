@@ -21,6 +21,7 @@ class RequestAccurateLocationReceiver : BroadcastReceiver() {
             Timber.w("Ignoring unexpected action on RequestAccurateLocationReceiver: ${intent.action}")
             return
         }
+        Timber.d("LOC_DIAG: Accurate location broadcast received")
         context.sendBroadcast(LocationSensorManager.createRequestAccurateLocationUpdateIntent(context))
     }
 }
